@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ひとこと日記</title>
+<meta name="description" content="1日1行と気分の絵文字だけの日記">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#9edcf2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ひとこと日記">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17151f);--ink:light-dark(#221c2e,#f3eff8);--sub:light-dark(#655d73,#b3aac2);--line:light-dark(#e7e2ec,#373243);--cell:light-dark(#f5f2f7,#24202e);--mood:#9edcf2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip}
+.in{max-width:640px;margin:auto;padding:0 18px}
+h1,h2,p{margin:0}h2{font-size:21px;font-weight:900;line-height:1.3}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid #6a3df0;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#hero{background:var(--mood);color:#221c2e;padding:calc(20px + env(safe-area-inset-top)) 0 30px;transition:background .35s}
+#hero h1{font-size:15px;font-weight:700}
+#date{font-size:clamp(34px,10vw,48px);font-weight:900;line-height:1.1;margin:10px 0 2px}
+#back{font-weight:700;text-decoration:underline;padding:0}
+#moods{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:14px 0}
+#moods button{border-radius:20px;padding:8px 0;font-size:13px;font-weight:700;line-height:1.3}
+#moods b{display:block;font-size:clamp(32px,10vw,46px);line-height:1.25;font-weight:400;transition:transform .2s}
+#moods [aria-checked=true]{background:#fff}#moods [aria-checked=true] b{transform:scale(1.14)}
+#text{display:block;width:100%;resize:none;border:0;border-radius:20px;background:#fff;padding:14px 16px;font-size:18px;line-height:1.6;color:#221c2e}
+#text::placeholder{color:#6d6579}
+.row{display:flex;align-items:center;gap:10px;margin-top:12px}
+#count{flex:1;font-size:14px}
+#save{background:#221c2e;color:#fff;border-radius:99px;padding:0 28px;font-weight:700;min-height:48px}
+#save:disabled{opacity:.45}
+#del{text-decoration:underline;font-size:14px;padding:0 6px}
+#msg{font-size:14px;font-weight:700;margin-top:8px}#msg:empty{display:none}
+</style>
+<header id="hero"><div class="in">
+  <h1>ひとこと日記</h1>
+  <p id="date"></p>
+  <button id="back" hidden>今日に戻る</button>
+  <div id="moods" role="radiogroup" aria-label="気分"></div>
+  <textarea id="text" rows="2" maxlength="100" aria-label="ひとこと" placeholder="どんな日でしたか？"></textarea>
+  <div class="row"><span id="count"></span><button id="del" hidden>削除</button><button id="save" disabled>保存</button></div>
+  <p id="msg" role="status">読み込み中…</p>
+</div></header>
+
+<style>
+section{padding:28px 0 0}
+#past{margin-top:12px}
+.old{background:var(--cell);border-radius:20px;padding:14px 16px;color:var(--sub)}
+.item{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;width:100%;text-align:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.item i{font-style:normal;font-size:28px;line-height:52px;height:52px;text-align:center;border-radius:16px;background:var(--c)}
+.item small{display:block;font-size:13px;color:var(--sub)}.item span{overflow-wrap:anywhere}
+</style>
+<style>#inst{background:#221c2e;color:#fff;padding:14px 0;font-size:15px}#inst b{display:block}</style>
+<aside id="inst" hidden><div class="in"><b>先にホーム画面へ追加してください</b><span id="how"></span></div></aside>
+<main class="in">
+<section><h2>去年の今日</h2><div id="past"></div></section>
+
+<style>
+#mh{display:flex;align-items:center;gap:4px}#mh h2{flex:1}
+#mh button{width:44px;font-size:26px;line-height:1;border-radius:50%;background:var(--cell)}#mh button:disabled{opacity:.35}
+#cal,#wd{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+#wd{margin:12px 0 4px;text-align:center;font-size:13px;color:var(--sub)}
+#cal button{aspect-ratio:1;padding:0;border-radius:14px;background:var(--cell);font-size:14px;line-height:1.1}
+#cal button.on{background:var(--c);color:#221c2e;font-size:13px}#cal b{display:block;font-size:20px;font-weight:400}
+#cal button:disabled{background:none;color:var(--sub);opacity:.55}
+#cal [aria-current=date]{font-weight:900;text-decoration:underline}
+#cal [aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+</style>
+<section>
+  <div id="mh"><h2 id="month"></h2><button id="prev" aria-label="前の月">‹</button><button id="next" aria-label="次の月">›</button></div>
+  <div id="wd"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+  <div id="cal"></div>
+</section>
+
+<style>
+#q{width:100%;min-height:48px;border:2px solid var(--line);border-radius:99px;background:var(--bg);padding:0 18px;margin:12px 0 4px}
+#list .old{margin-top:8px}#end{height:90px}
+#toast{position:fixed;left:16px;right:16px;bottom:18px;max-width:420px;margin:auto;background:#221c2e;color:#fff;border-radius:18px;padding:6px 8px 6px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 0 0 1px #ffffff33}
+#toast[hidden]{display:none}#undo{font-weight:700;color:#ffd23f;padding:0 14px}
+</style>
+<section>
+  <h2 id="lh">この月の日記</h2>
+  <input id="q" type="search" aria-label="日記を検索" placeholder="すべての日記から探す">
+  <div id="list"></div>
+</section>
+<style>
+#bk{margin-top:28px;border-top:1px solid var(--line);padding-top:8px}#bk summary{font-weight:700;min-height:44px;line-height:44px;cursor:pointer}
+#bk p{font-size:14px;color:var(--sub);margin-bottom:10px}
+#bk button{background:var(--cell);border-radius:99px;padding:0 20px;font-weight:700;margin:0 6px 10px 0}
+#paste{display:block;width:100%;border:2px solid var(--line);border-radius:18px;background:var(--bg);padding:12px 14px;margin:6px 0 10px}
+#bmsg{font-weight:700}
+</style>
+<details id="bk"><summary>バックアップ</summary>
+  <p>書き出した内容には、すべての日記が入ります。人に見られない場所に保存してください。</p>
+  <button id="file" hidden>ファイルに書き出す</button><button id="copy">コピーする</button>
+  <p>読み込むと今の日記に追加されます。同じ日の日記は、新しく保存したほうが残ります。</p>
+  <button id="open">ファイルから読み込む</button><input id="pickfile" type="file" accept=".json,application/json,text/plain" hidden>
+  <textarea id="paste" rows="3" aria-label="コピーしたバックアップ" placeholder="コピーした内容をここに貼り付け"></textarea>
+  <button id="load">貼り付けた内容を読み込む</button>
+  <p id="bmsg" role="status"></p>
+</details>
+<div id="end"></div>
+</main>
+<div id="toast" role="status" hidden><span>日記を削除しました</span><button id="undo">元に戻す</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const MOODS={5:['😆','最高','#ffd23f'],4:['😊','いい感じ','#ffb394'],3:['😌','ふつう','#9edcf2'],2:['😮‍💨','つかれた','#c4bdf5'],1:['😢','しょんぼり','#a3bfe6']};
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dt=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const wd=k=>'日月火水木金土'[dt(k).getDay()];
+const label=k=>{const[,m,d]=k.split('-').map(Number);return `${m}月${d}日（${wd(k)}）`};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const valid=k=>/^\d{4}-\d\d-\d\d$/.test(k);
+
+let E={},drafts={},today=key(new Date()),sel=today,month=today.slice(0,7),ready=false,busy=false,store=null,undoData=null,toastTimer;
+
+// ---- 保存先。ここだけ差し替えれば、スマホアプリ版でも同じ画面が使える ----
+function localStore(){
+  const K='hitokoto-diary';
+  const read=()=>JSON.parse(localStorage.getItem(K)||'{}');
+  const write=(d,v)=>{const a=read();if(v)a[d]=v;else delete a[d];localStorage.setItem(K,JSON.stringify(a));onData(a,true)};
+  return{start(){onData(read(),true)},set:async(d,v)=>write(d,v),del:async d=>write(d)};
+}
+function cloudStore(db,uid){
+  const col=db.collection('data/users/'+uid);
+  return{
+    start(){
+      const t=setTimeout(()=>say('読み込みに時間がかかっています。つながるまでお待ちください。'),10000);
+      col.onSnapshot(s=>{
+        const a={};s.docs.forEach(x=>{if(valid(x.id))a[x.id]=x.data()});
+        const sure=!s.metadata.fromCache;if(sure)clearTimeout(t);
+        onData(a,sure);
+      },()=>{clearTimeout(t);ready=false;say('日記に接続できません。ページを開き直してください。');form()});
+    },
+    set:(d,v)=>col.doc(d).set(v),del:d=>col.doc(d).delete()
+  };
+}
+async function connect(){
+  if(!window.claude?.use){store=localStore();try{store.start()}catch{say('このブラウザでは保存できません。')}return}
+  const slow=setTimeout(()=>say('読み込みに時間がかかっています。つながるまでお待ちください。'),10000);
+  let db,uid;
+  try{const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);db=d;uid=await u?.id()}catch{}
+  clearTimeout(slow);
+  if(!db||!uid)return say('この画面では保存できません。Claudeにサインインして開いてください。');
+  store=cloudStore(db,uid);store.start();
+}
+function onData(a,sure){E=a;if(sure&&!ready){ready=true;say('')}draw()}
+function say(t){$('msg').textContent=t}
+
+// ---- 入力欄 ----
+const cur=()=>drafts[sel]||E[sel]||{mood:0,text:''};
+function form(){
+  const c=cur(),m=MOODS[c.mood];
+  $('date').textContent=(sel.slice(0,4)!==today.slice(0,4)?sel.slice(0,4)+'年':'')+label(sel);
+  $('back').hidden=sel===today;
+  document.documentElement.style.setProperty('--mood',m?m[2]:'#9edcf2');
+  document.querySelector('[name=theme-color]').content=m?m[2]:'#9edcf2';
+  document.querySelectorAll('#moods button').forEach(b=>{const on=+b.dataset.m===+c.mood;b.setAttribute('aria-checked',on)});
+  if($('text').value!==(c.text||''))$('text').value=c.text||'';
+  $('count').textContent=(c.text||'').length+' / 100';
+  $('del').hidden=!E[sel]||!ready;$('del').disabled=busy;
+  $('save').disabled=!ready||busy||!drafts[sel]||!(c.mood||(c.text||'').trim());
+  $('save').textContent=busy?'保存中…':E[sel]?(drafts[sel]?'更新':'保存済み'):'保存';
+}
+function edit(p){const c=cur();drafts[sel]={mood:c.mood||0,text:c.text||'',...p};if(ready)say('');form();keep()}
+async function save(){
+  if($('save').disabled)return;
+  const d=sel,draft=drafts[d],v={mood:+draft.mood||0,text:draft.text.trim(),at:Date.now()};
+  busy=true;form();
+  try{await store.set(d,v);E={...E,[d]:v};if(drafts[d]===draft)delete drafts[d];say('保存しました')}
+  catch(e){say(e?.code==='quota_exceeded'?'保存できる量の上限に達しました。':'保存できませんでした。もう一度お試しください。')}
+  busy=false;draw();keep();
+}
+async function del(){
+  const d=sel,v={...E[d]};busy=true;form();
+  try{await store.del(d);const a={...E};delete a[d];E=a;delete drafts[d];undoData=[d,v];say('');
+    $('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,8000)}
+  catch{say('削除できませんでした。もう一度お試しください。')}
+  busy=false;draw();
+}
+async function undo(){
+  const[d,v]=undoData;$('toast').hidden=true;
+  try{await store.set(d,v);E={...E,[d]:v}}catch{sel=d;drafts[d]=v;say('元に戻せませんでした。もう一度保存してください。')}
+  draw();
+}
+function pick(k){sel=k;month=k.slice(0,7);if(ready)say('');draw();keep();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+
+// ---- 一覧・カレンダー ----
+const item=(k,full)=>{const e=E[k],m=MOODS[e.mood]||['📝','','var(--cell)'];
+  return `<button class="item" data-k="${k}"><i style="--c:${m[2]}">${m[0]}</i><span><small>${full?k.slice(0,4)+'年':''}${label(k)}</small>${esc(e.text)||m[1]}</span></button>`};
+function draw(){
+  form();
+  const keys=Object.keys(E).filter(valid).sort().reverse();
+  const old=keys.filter(k=>k.slice(5)===today.slice(5)&&k<today);
+  $('past').innerHTML=old.length?old.map(k=>item(k,1)).join(''):`<p class="old">まだ記録がありません。今日のひとことを残すと、${+today.slice(0,4)+1}年の同じ日にここへ出てきます。</p>`;
+  const[y,m]=month.split('-').map(Number),n=new Date(y,m,0).getDate();
+  $('month').textContent=`${y}年${m}月`;$('next').disabled=month>=today.slice(0,7);
+  let h='<span></span>'.repeat(new Date(y,m-1,1).getDay());
+  for(let d=1;d<=n;d++){const k=month+'-'+pad(d),e=E[k],o=e&&(MOODS[e.mood]||['📝','記録あり','var(--line)']);
+    h+=`<button data-k="${k}" aria-label="${label(k)}${o?' '+o[1]:''}" aria-pressed="${k===sel}"${k===today?' aria-current="date"':''}${k>today?' disabled':''}${o?` class="on" style="--c:${o[2]}"`:''}>${o?`<b>${o[0]}</b>`:''}${d}</button>`}
+  $('cal').innerHTML=h;
+  const q=$('q').value.trim().toLowerCase();
+  const hit=q?keys.filter(k=>String(E[k].text||'').toLowerCase().includes(q)):keys.filter(k=>k.startsWith(month));
+  $('lh').textContent=q?`検索結果 ${hit.length}件`:'この月の日記';
+  $('list').innerHTML=hit.slice(0,200).map(k=>item(k,q)).join('')||`<p class="old">${q?'見つかりませんでした。別の言葉で探してみてください。':'この月の日記はまだありません。'}</p>`;
+}
+function move(n){const[y,m]=month.split('-').map(Number);month=key(new Date(y,m-1+n,1)).slice(0,7);draw();keep()}
+function tick(){const t=key(new Date());if(t===today)return;if(sel===today&&!drafts[sel]){sel=t;month=t.slice(0,7)}today=t;draw()}
+function keep(){window.claude?.hot?.snapshot?.(()=>({sel,month,drafts}))}
+
+$('moods').innerHTML=[5,4,3,2,1].map(m=>`<button role="radio" data-m="${m}" aria-checked="false"><b>${MOODS[m][0]}</b>${MOODS[m][1]}</button>`).join('');
+$('moods').onclick=e=>{const b=e.target.closest('button');if(b)edit({mood:+b.dataset.m})};
+$('text').oninput=e=>edit({text:e.target.value.replace(/\n/g,' ')});
+$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();save()}};
+$('save').onclick=save;$('del').onclick=del;$('undo').onclick=undo;$('back').onclick=()=>pick(today);
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);$('q').oninput=draw;
+for(const id of['cal','list','past'])$(id).onclick=e=>{const b=e.target.closest('[data-k]');if(b)pick(b.dataset.k)};
+
+// ---- バックアップ ----
+const bsay=t=>$('bmsg').textContent=t;
+const dump=()=>JSON.stringify({app:'hitokoto-diary',version:1,entries:E});
+$('file').hidden=!!window.claude;
+$('copy').onclick=async()=>{if(!ready)return bsay('日記を読み込んでからお試しください。');
+  try{await navigator.clipboard.writeText(dump());bsay(`${Object.keys(E).length}件をコピーしました`)}catch{$('paste').value=dump();$('paste').select();bsay('コピーできませんでした。上の欄の内容を選んでコピーしてください。')}};
+$('file').onclick=async()=>{if(!ready)return;
+  const f=new File([dump()],`hitokoto-diary-${today}.json`,{type:'application/json'});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return bsay('書き出しました')}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);bsay('書き出しました')};
+async function load(t){
+  if(!ready)return bsay('日記を読み込んでからお試しください。');
+  let src;try{src=JSON.parse(t).entries;if(!src||typeof src!=='object')throw 0}catch{return bsay('バックアップとして読めませんでした。内容がすべて入っているか確認してください。')}
+  let n=0;
+  try{for(const[k,v]of Object.entries(src)){
+    if(!valid(k)||key(dt(k))!==k||k>today||!v)continue;
+    const e={mood:MOODS[v.mood]?+v.mood:0,text:String(v.text??'').slice(0,100),at:+v.at||0};
+    if(!e.mood&&!e.text||E[k]&&(E[k].at||0)>=e.at)continue;
+    await store.set(k,e);E={...E,[k]:e};n++;
+  }bsay(n?`${n}件を読み込みました`:'新しく追加する日記はありませんでした');$('paste').value=''}
+  catch{bsay(`${n}件まで読み込みました。残りは保存できなかったので、もう一度お試しください。`)}
+  draw();
+}
+$('open').onclick=()=>$('pickfile').click();
+$('pickfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)load(await f.text())};
+$('load').onclick=()=>load($('paste').value);
+document.addEventListener('visibilitychange',tick);setInterval(tick,30000);
+
+// ---- PWA ----
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch(()=>{});
+{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const app=matchMedia('(display-mode:standalone)').matches||navigator.standalone;
+ $('inst').hidden=!!app||!(ios||/Android/.test(navigator.userAgent));
+ $('how').textContent=ios?'Safariの共有ボタンから「ホーム画面に追加」を選びます。ここで書いた日記は、追加したアプリには引き継がれません。':'Chromeのメニューから「ホーム画面に追加」を選びます。'}
+
+const start=d=>{if(d?.sel){sel=d.sel;month=d.month;drafts=d.drafts||{}}draw();connect()};
+const hot=window.claude?.hot;
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
