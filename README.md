@@ -22,7 +22,7 @@ PWA版と同じ`index.html`を、Capacitorでネイティブアプリに入れ�
 
 通知は、開くたびに先の30日分を予約し直します。30日以上開かないと止まります。
 
-### 組み立て方（Node 24以上。iOSのビルドはMacとXcode 27以上が必要）
+### 組み立て方（Node 24以上。iOSのビルドはMacとXcode 26以上が必要）
 
 ```
 npm install
