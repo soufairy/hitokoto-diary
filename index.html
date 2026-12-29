@@ -98,6 +98,18 @@ section{padding:28px 0 0}
   <div id="list"></div>
 </section>
 <style>
+#rem{margin-top:28px;border-top:1px solid var(--line);padding-top:18px}
+#rem label{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-weight:700}
+#rem input[type=checkbox]{width:28px;height:28px;accent-color:#6a3df0}
+#rem input[type=time]{min-height:44px;border:2px solid var(--line);border-radius:14px;background:var(--bg);padding:0 12px}
+#rem p{font-size:14px;color:var(--sub)}
+</style>
+<div id="rem" hidden><h2>書き忘れ通知</h2>
+  <label>その日の日記がまだなら知らせる<input id="ron" type="checkbox"></label>
+  <label>時刻<input id="rtime" type="time" value="21:00"></label>
+  <p id="rmsg" role="status"></p>
+</div>
+<style>
 #bk{margin-top:28px;border-top:1px solid var(--line);padding-top:8px}#bk summary{font-weight:700;min-height:44px;line-height:44px;cursor:pointer}
 #bk p{font-size:14px;color:var(--sub);margin-bottom:10px}
 #bk button{background:var(--cell);border-radius:99px;padding:0 20px;font-weight:700;margin:0 6px 10px 0}
@@ -138,6 +150,46 @@ function localStore(){
   const write=(d,v)=>{const a=read();if(v)a[d]=v;else delete a[d];localStorage.setItem(K,JSON.stringify(a));onData(a,true)};
   return{start(){onData(read(),true)},set:async(d,v)=>write(d,v),del:async d=>write(d)};
 }
+// iPhoneアプリ版。Capacitorを通して、iPhone本体の保存場所と通知を使う
+const NATIVE=!!window.Capacitor?.isNativePlatform?.();
+function nativeStore(){
+  const Pref=Capacitor.registerPlugin('Preferences'),Note=Capacitor.registerPlugin('LocalNotifications');
+  const K='hitokoto-diary',DAYS=30;
+  let a={},rem={on:false,time:'21:00'},chain=Promise.resolve();
+  const read=async k=>{const{value}=await Pref.get({key:k});return value?JSON.parse(value):null};
+  const write=(k,v)=>Pref.set({key:k,value:JSON.stringify(v)});
+  const rsay=t=>$('rmsg').textContent=t;
+  const show=()=>{$('ron').checked=rem.on;$('rtime').value=rem.time;$('rtime').disabled=!rem.on};
+  // 予約は端末の中で完結する。30日分を1件ずつ予約し、書いた日の分だけ外す
+  const plan=()=>chain=chain.then(async()=>{
+    await Note.cancel({notifications:Array.from({length:DAYS},(_,i)=>({id:i+1}))});
+    if(!rem.on)return;
+    const[h,m]=rem.time.split(':').map(Number),now=new Date(),list=[];
+    for(let i=0;i<DAYS;i++){
+      const at=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i,h,m);
+      if(at<=now||a[key(at)])continue;
+      list.push({id:i+1,title:'ひとこと日記',body:'今日はどんな日でしたか？',schedule:{at}});
+    }
+    if(list.length)await Note.schedule({notifications:list});
+  }).catch(()=>rsay('通知を予約できませんでした。いったんオフにして、もう一度オンにしてください。'));
+  const change=async next=>{
+    if(next.on&&(await Note.requestPermissions()).display!=='granted'){
+      show();return rsay('通知が許可されていません。iPhoneの「設定」→「通知」→「ひとこと日記」で許可してください。')}
+    await write('reminder',next);rem=next;rsay('');show();plan();
+  };
+  const guard=p=>p.catch(()=>{show();rsay('設定を保存できませんでした。もう一度お試しください。')});
+  const put=async(d,v)=>{const b={...a};if(v)b[d]=v;else delete b[d];await write(K,b);a=b;onData(a,true);plan()};
+  return{
+    async start(){
+      a=await read(K)||{};rem=await read('reminder')||rem;
+      $('rem').hidden=false;show();onData(a,true);plan();
+      $('ron').onchange=e=>guard(change({...rem,on:e.target.checked}));
+      $('rtime').onchange=e=>{if(e.target.value)guard(change({...rem,time:e.target.value}));else show()};
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)plan()});
+    },
+    set:put,del:d=>put(d)
+  };
+}
 function cloudStore(db,uid){
   const col=db.collection('data/users/'+uid);
   return{
@@ -153,6 +205,7 @@ function cloudStore(db,uid){
   };
 }
 async function connect(){
+  if(NATIVE){try{store=nativeStore();await store.start()}catch{say('日記を読み込めませんでした。アプリを開き直してください。')}return}
   if(!window.claude?.use){store=localStore();try{store.start()}catch{say('このブラウザでは保存できません。')}return}
   const slow=setTimeout(()=>say('読み込みに時間がかかっています。つながるまでお待ちください。'),10000);
   let db,uid;
@@ -236,7 +289,7 @@ for(const id of['cal','list','past'])$(id).onclick=e=>{const b=e.target.closest(
 // ---- バックアップ ----
 const bsay=t=>$('bmsg').textContent=t;
 const dump=()=>JSON.stringify({app:'hitokoto-diary',version:1,entries:E});
-$('file').hidden=!!window.claude;
+$('file').hidden=!!window.claude||NATIVE;
 $('copy').onclick=async()=>{if(!ready)return bsay('日記を読み込んでからお試しください。');
   try{await navigator.clipboard.writeText(dump());bsay(`${Object.keys(E).length}件をコピーしました`)}catch{$('paste').value=dump();$('paste').select();bsay('コピーできませんでした。上の欄の内容を選んでコピーしてください。')}};
 $('file').onclick=async()=>{if(!ready)return;
@@ -262,11 +315,11 @@ $('load').onclick=()=>load($('paste').value);
 document.addEventListener('visibilitychange',tick);setInterval(tick,30000);
 
 // ---- PWA ----
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!NATIVE&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
 {const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  const app=matchMedia('(display-mode:standalone)').matches||navigator.standalone;
- $('inst').hidden=!!app||!(ios||/Android/.test(navigator.userAgent));
+ $('inst').hidden=NATIVE||!!app||!(ios||/Android/.test(navigator.userAgent));
  $('how').textContent=ios?'Safariの共有ボタンから「ホーム画面に追加」を選びます。ここで書いた日記は、追加したアプリには引き継がれません。':'Chromeのメニューから「ホーム画面に追加」を選びます。'}
 
 const start=d=>{if(d?.sel){sel=d.sel;month=d.month;drafts=d.drafts||{}}draw();connect()};
