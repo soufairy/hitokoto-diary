@@ -1,0 +1,69 @@
+# クラウドのMacでiPhoneアプリを組み立て、仮のiPhone（シミュレーター）で動かして画面を撮る。
+# 署名はしないので、本物のiPhoneには入れられない。
+name: iPhoneアプリの組み立て
+on:
+  push:
+    branches: [ios-app]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      APP_ID: io.github.soufairy.hitokotodiary
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Capacitorを入れる
+        run: npm install --no-audit --no-fund
+      - name: iPhone用プロジェクトを作る
+        run: |
+          npm run ios:add
+          cp resources/icon-1024.png "$(find ios/App/App/Assets.xcassets/AppIcon.appiconset -name '*.png' | head -1)"
+      - name: 組み立てる
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > xcodebuild.log 2>&1 \
+            || { grep -E 'error:|FAILED' xcodebuild.log | head -40; tail -40 xcodebuild.log; exit 1; }
+          tail -3 xcodebuild.log
+      - name: 仮のiPhoneで動かす
+        run: |
+          mkdir -p shots
+          ID=$(xcrun simctl list devices available -j | node -e '
+            const d=JSON.parse(require("fs").readFileSync(0)).devices;
+            const a=Object.entries(d).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter(x=>x.name.startsWith("iPhone"));
+            if(!a.length)process.exit(1);console.log(a.at(-1).udid)')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch "$ID" "$APP_ID"
+          sleep 25
+          xcrun simctl io "$ID" screenshot shots/1-first.png
+          xcrun simctl terminate "$ID" "$APP_ID"
+          # アプリ専用の保存場所に見本の日記を1件入れ、開き直して読めるか確かめる
+          DAY=$(date +%F)
+          xcrun simctl spawn "$ID" defaults write "$APP_ID" 'CapacitorStorage.hitokoto-diary' -string \
+            "{\"$DAY\":{\"mood\":5,\"text\":\"iPhoneアプリになった\",\"at\":1}}"
+          xcrun simctl launch "$ID" "$APP_ID"
+          sleep 10
+          xcrun simctl io "$ID" screenshot shots/2-saved.png
+          xcrun simctl terminate "$ID" "$APP_ID"
+          xcrun simctl io "$ID" screenshot shots/3-home.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-result
+          path: |
+            shots/
+            xcodebuild.log
+            ios/App/App/Info.plist
+          if-no-files-found: warn
